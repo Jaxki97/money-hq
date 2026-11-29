@@ -11,7 +11,7 @@ first load.
 
 - Live: https://jaxki97.github.io/money-hq/
 - Repo: https://github.com/Jaxki97/money-hq (public, GitHub Pages: main/root)
-- Current build: `v12` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
+- Current build: `v13` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
   **keep these in sync**).
 - User's main device: Mac mini, Safari "Add to Dock" web app. A separate
   "training log" app (repo `Jaxki97/My-Training-Log`) lives on their phone and
@@ -65,6 +65,20 @@ sole copy) and in backup JSON the user keeps locally.
 3. **Tabs fail loud** — `activateTab` wraps each tab's build in try/catch and
    renders an error card (showing build version, Chart-loaded status, stack)
    instead of silently refusing to open.
+
+## v13 change (shipped)
+
+- **Per-bucket expense frequency.** A fixed bucket now carries `targetFreq`
+  (`weekly|biweekly|monthly`); `target` holds the native amount and
+  `monthlyTargetOf(c)` (= `target * FREQ_TO_MONTHLY[targetFreq]`) converts to a
+  monthly figure. Every percentage/period calc uses `monthlyTargetOf(c)` instead
+  of reading `c.target` directly (recalculate, renderBalancePanel,
+  renderPayFixedSummary, updateRecalcPrompt, the paycheque-log snapshot). The
+  add-bucket form and each fixed row have a frequency dropdown + a live
+  "≈ $X/mo" hint; amount persists on blur. `sanitizeChannels()` defaults a
+  missing `targetFreq` to `monthly`, so pre-v13 monthly targets are unchanged.
+  **If you add more target math, go through `monthlyTargetOf(c)`, never raw
+  `c.target`.**
 
 ## v12 change (shipped)
 
