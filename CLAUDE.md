@@ -11,7 +11,7 @@ first load.
 
 - Live: https://jaxki97.github.io/money-hq/
 - Repo: https://github.com/Jaxki97/money-hq (public, GitHub Pages: main/root)
-- Current build: `v11` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
+- Current build: `v12` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
   **keep these in sync**).
 - User's main device: Mac mini, Safari "Add to Dock" web app. A separate
   "training log" app (repo `Jaxki97/My-Training-Log`) lives on their phone and
@@ -65,6 +65,17 @@ sole copy) and in backup JSON the user keeps locally.
 3. **Tabs fail loud** — `activateTab` wraps each tab's build in try/catch and
    renders an error card (showing build version, Chart-loaded status, stack)
    instead of silently refusing to open.
+
+## v12 change (shipped)
+
+- **Crash fix:** a bucket whose stored `pct` was `null` (a `NaN` serialised by a
+  recalculate that ran before the standardPay guard existed) or missing made
+  `buildChannelsDOM` throw on `ch.pct.toFixed`, so the Buckets tab hit its error
+  card every load. Added `sanitizeChannels()` (coerces pct/target to finite
+  numbers, ensures name/color/hasTarget) called in `loadBucketState` (persists the
+  heal) and on restore, plus a `safeNum()` guard at the render hot spots
+  (`buildChannelsDOM`, `updateBucketValues`, remove-confirm). **Lesson: never
+  trust a stored numeric field to be a number — JSON turns `NaN` into `null`.**
 
 ## v11 changes (shipped)
 
