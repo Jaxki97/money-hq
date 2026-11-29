@@ -221,7 +221,7 @@
 /* =========================================================
    SHARED HELPERS
    ========================================================= */
-window.APP_BUILD = 'v10';
+window.APP_BUILD = 'v11';
 function fmt(n){ const s = n<0 ? '-' : ''; return s + '$' + Math.round(Math.abs(n)).toLocaleString(); }
 function fmtCents(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 const MONTH_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -258,6 +258,17 @@ let channels = JSON.parse(JSON.stringify(DEFAULTS));
 let standardPay = 0;
 let frequency = 'weekly';
 let payHistory = [];
+
+// Keys of built-in DEFAULTS buckets the user has deleted. Persisted so
+// migrateChannels does not re-add them on the next load.
+let removedDefaultKeys = [];
+
+// Palette for user-added buckets — pick the first colour not already in use.
+const BUCKET_COLORS = ['#2E5C8A','#7F77DD','#D4537E','#5DCAA5','#EF9F27','#D9534F','#3FAE8C','#F2A93B','#6B8F63','#9B7B93','#C1553B','#8C8171','#3FA7A0','#B98089'];
+function nextBucketColor(){
+  const used = new Set(channels.map(c=>c.color));
+  return BUCKET_COLORS.find(col=>!used.has(col)) || BUCKET_COLORS[channels.length % BUCKET_COLORS.length];
+}
 
 const DEFAULT_ACCOUNTS = [
   { id:'chequing', name:'Chequing', type:'Chequing' },
@@ -313,32 +324,76 @@ function renderTargetInputs(){
   const el = document.getElementById('targetInputs');
   if (!el) return;
   const accountOptions = accounts.map(a=>a.name);
+  const acctSelectFor = (c, idx) => {
+    const acctOpts = accountOptions.includes(c.tag) ? accountOptions : [c.tag, ...accountOptions];
+    return `<select class="cat-select acct-reassign" data-idx="${idx}" style="max-width:150px;">
+      ${acctOpts.map(name => `<option value="${name}" ${name===c.tag?'selected':''}>${escapeHtml(name)}</option>`).join('')}
+    </select>`;
+  };
+  const nameInput = (c, idx) => `<input class="bucket-name-input" data-idx="${idx}" type="text" value="${escapeHtml(c.name)}" aria-label="Bucket name" style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px dashed var(--line);color:var(--text);font-size:14px;font-weight:500;padding:2px 0;">`;
+  const removeBtn = (c, idx) => `<button class="bucket-remove ghost-btn" data-idx="${idx}" aria-label="Remove ${escapeHtml(c.name)} bucket" title="Remove bucket" style="padding:2px 9px;font-size:13px;flex:0 0 auto;">✕</button>`;
+
   el.innerHTML = channels.map((c) => {
     const idx = channels.indexOf(c);
-    const acctOpts = accountOptions.includes(c.tag)
-      ? accountOptions
-      : [c.tag, ...accountOptions];
-    const acctSelect = `<select class="cat-select acct-reassign" data-idx="${idx}" style="max-width:150px;">
-      ${acctOpts.map(name => `<option value="${name}" ${name===c.tag?'selected':''}>${name}</option>`).join('')}
-    </select>`;
     if (c.hasTarget){
       return `
       <div class="channel">
-        <div class="ch-top"><div class="ch-name">${c.name} — real $/month</div>
-          <input class="ch-amt" data-idx="${idx}" type="number" step="5" value="${c.target}" style="width:100px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;">
+        <div class="ch-top" style="gap:8px;align-items:center;">${nameInput(c, idx)}
+          <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto;">
+            <span class="kpi-sub">$/mo</span>
+            <input class="ch-amt" data-idx="${idx}" type="number" step="5" value="${c.target}" style="width:88px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;">
+            ${removeBtn(c, idx)}
+          </span>
         </div>
-        <div style="display:flex;justify-content:flex-end;margin-top:6px;">${acctSelect}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px;">${acctSelectFor(c, idx)}</div>
       </div>`;
     }
     return `
     <div class="channel">
-      <div class="ch-top"><div class="ch-name">${c.name} <span class="kpi-sub">(no fixed target)</span></div>${acctSelect}</div>
+      <div class="ch-top" style="gap:8px;align-items:center;">${nameInput(c, idx)}
+        <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto;"><span class="kpi-sub">no target</span>${acctSelectFor(c, idx)}${removeBtn(c, idx)}</span>
+      </div>
     </div>`;
-  }).join('');
+  }).join('') + `
+    <div class="channel" style="border-top:1px dashed var(--line);margin-top:8px;padding-top:12px;">
+      <p class="kpi-sub" style="margin:0 0 8px;">Add a new bucket</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="newBucketName" type="text" placeholder="Bucket name (e.g. Gym)" class="note-input" style="flex:1;min-width:120px;">
+        <span style="display:flex;align-items:center;gap:4px;"><span class="kpi-sub">$/mo</span><input id="newBucketTarget" type="number" step="5" min="0" placeholder="optional" style="width:88px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;"></span>
+        <select id="newBucketAccount" class="cat-select" style="max-width:140px;">${accountOptions.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</select>
+        <button class="primary" id="addBucketBtn" style="flex:0 0 auto;">+ Add</button>
+      </div>
+      <p class="kpi-sub" style="margin:6px 0 0;">Give a monthly target for a fixed expense, or leave it blank for a flexible bucket. Hit Recalculate after adding.</p>
+      <p class="status-msg" id="addBucketMsg" style="color:var(--red);"></p>
+    </div>`;
 
-  el.querySelectorAll('input[data-idx]').forEach(inp => inp.addEventListener('input', e => {
+  el.querySelectorAll('.ch-amt[data-idx]').forEach(inp => inp.addEventListener('input', e => {
     channels[parseInt(e.target.dataset.idx)].target = parseFloat(e.target.value) || 0;
     renderPayFixedSummary();
+  }));
+  el.querySelectorAll('.bucket-name-input[data-idx]').forEach(inp => inp.addEventListener('change', async e => {
+    const idx = parseInt(e.target.dataset.idx);
+    const newName = (e.target.value||'').trim();
+    if (!newName){ e.target.value = channels[idx].name; return; }
+    if (channels.some((c,i)=>i!==idx && c.name.toLowerCase()===newName.toLowerCase())){ e.target.value = channels[idx].name; return; }
+    channels[idx].name = newName;
+    try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
+    renderTargetInputs();
+    renderBuckets();
+  }));
+  el.querySelectorAll('.bucket-remove[data-idx]').forEach(btn => btn.addEventListener('click', async e => {
+    const idx = parseInt(e.currentTarget.dataset.idx);
+    const ch = channels[idx];
+    if (!ch) return;
+    if (!confirm('Remove the “'+ch.name+'” bucket? Its '+ch.pct.toFixed(1)+'% will be freed up — recalculate or rebalance the others afterward.')) return;
+    if (DEFAULTS.some(d=>d.key===ch.key) && !removedDefaultKeys.includes(ch.key)){
+      removedDefaultKeys.push(ch.key);
+      try{ await window.storage.set('pct-router-removed-defaults', JSON.stringify(removedDefaultKeys)); }catch(err){}
+    }
+    channels.splice(idx, 1);
+    try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
+    renderTargetInputs();
+    renderBuckets();
   }));
   el.querySelectorAll('.acct-reassign').forEach(sel => sel.addEventListener('change', async e => {
     const idx = parseInt(e.target.dataset.idx);
@@ -349,10 +404,34 @@ function renderTargetInputs(){
     if (builtSections.has('history')) renderAccountChangeLog();
     renderBuckets();
   }));
+
+  const addBtn = document.getElementById('addBucketBtn');
+  if (addBtn) addBtn.addEventListener('click', async () => {
+    const nameEl = document.getElementById('newBucketName');
+    const targetEl = document.getElementById('newBucketTarget');
+    const acctEl = document.getElementById('newBucketAccount');
+    const msg = document.getElementById('addBucketMsg');
+    const name = (nameEl.value||'').trim();
+    if (!name){ if (msg) msg.textContent = 'Enter a bucket name.'; return; }
+    if (channels.some(c=>c.name.toLowerCase()===name.toLowerCase())){ if (msg) msg.textContent = 'You already have a bucket named “'+name+'”.'; return; }
+    if (msg) msg.textContent = '';
+    const target = parseFloat(targetEl.value) || 0;
+    const tag = acctEl.value || (accounts[0] ? accounts[0].name : 'Chequing');
+    channels.push({ key: 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, tag, pct:0, color: nextBucketColor(), target, hasTarget: target > 0 });
+    try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
+    renderTargetInputs();
+    renderBuckets();
+  });
 }
 
 function recalculate(){
   standardPay = parseFloat(document.getElementById('setStdPay').value) || standardPay;
+  const statusEl = document.getElementById('saveStatusMsg');
+  if (!(standardPay > 0)){
+    if (statusEl) statusEl.textContent = 'Set your standard pay above $0 first, then recalculate.';
+    return;
+  }
+  if (statusEl) statusEl.textContent = '';
   const periods = PERIODS_PER_YEAR[frequency];
   const withTarget = channels.filter(c => c.hasTarget);
   const withoutTarget = channels.filter(c => !c.hasTarget);
@@ -374,11 +453,14 @@ function recalculate(){
   });
   updatePayNote();
   renderBuckets();
-  setPayAmtPlaceholder();
-  updateStdPayLine();
-  updateRecalcPrompt();
-  refreshAffordability();
-  persistStandardPay();
+  // Auxiliary UI refreshes — never let one of these break the core recalc.
+  try {
+    setPayAmtPlaceholder();
+    updateStdPayLine();
+    updateRecalcPrompt();
+    refreshAffordability();
+    persistStandardPay();
+  } catch(e){ console.error('recalc aux refresh failed', e); }
 }
 
 const VOLATILITY = {
@@ -620,17 +702,21 @@ async function loadBucketState(){
   try{ const sp = await window.storage.get('pct-router-standardpay'); if(sp && sp.value) standardPay = parseFloat(sp.value); }catch(e){}
   try{ const fr = await window.storage.get('pct-router-frequency'); if(fr && fr.value) frequency = fr.value; }catch(e){}
   try{ const h = await window.storage.get('pct-router-history'); if(h && h.value) payHistory = JSON.parse(h.value); }catch(e){}
+  try{ const rd = await window.storage.get('pct-router-removed-defaults'); if(rd && rd.value) removedDefaultKeys = JSON.parse(rd.value); }catch(e){}
   await migrateChannels();
 }
 
 async function migrateChannels(){
   const existingKeys = new Set(channels.map(c=>c.key));
-  const missing = DEFAULTS.filter(d => !existingKeys.has(d.key));
+  const removed = new Set(removedDefaultKeys);
+  // Add any built-in bucket the user has neither already nor explicitly deleted.
+  const missing = DEFAULTS.filter(d => !existingKeys.has(d.key) && !removed.has(d.key));
   if (!missing.length) return;
 
   missing.forEach(def => channels.push(JSON.parse(JSON.stringify(def))));
   const order = DEFAULTS.map(d=>d.key);
-  channels.sort((a,b) => order.indexOf(a.key) - order.indexOf(b.key));
+  const rank = k => { const i = order.indexOf(k); return i < 0 ? 999 : i; }; // custom buckets sort after defaults
+  channels.sort((a,b) => rank(a.key) - rank(b.key));
 
   const save = channels.find(c=>c.key==='save');
   const spend = channels.find(c=>c.key==='spend');
@@ -708,8 +794,8 @@ function updateStdPayLine(){
   };
 }
 function refreshAffordability(){
-  if (document.getElementById('affordRecurringAmt')) renderAffordRecurring();
-  if (document.getElementById('affordOnetimeAmt')) renderAffordOnetime();
+  try { if (document.getElementById('affordRecurringAmt')) renderAffordRecurring(); } catch(e){ console.error('affordability (recurring) failed', e); }
+  try { if (document.getElementById('affordOnetimeAmt')) renderAffordOnetime(); } catch(e){ console.error('affordability (onetime) failed', e); }
 }
 // Show a non-destructive prompt when a fixed-target bucket's implied percentage
 // (target ÷ standard pay) has drifted from its current slider percentage. Only
@@ -1122,7 +1208,7 @@ function buildAccountsSection(){
         exportedAt: new Date().toISOString(),
         channels, standardPay, frequency, payHistory,
         overrides, learnedRules, accounts, accountChangeLog,
-        personalRules, savingsGoals,
+        personalRules, savingsGoals, removedDefaultKeys,
         months: MONTHS, transactions: TXNS
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -1165,12 +1251,14 @@ function buildAccountsSection(){
       accountChangeLog = backup.accountChangeLog || accountChangeLog;
       personalRules = Object.assign({}, EMPTY_PERSONAL_RULES, backup.personalRules || {});
       savingsGoals = Array.isArray(backup.savingsGoals) ? backup.savingsGoals : savingsGoals;
+      removedDefaultKeys = Array.isArray(backup.removedDefaultKeys) ? backup.removedDefaultKeys : removedDefaultKeys;
       MONTHS = backup.months || MONTHS;
       TXNS = backup.transactions || TXNS;
 
       await migrateOwnTransferCategory();
 
       await window.storage.set('pct-router-config', JSON.stringify(channels));
+      await window.storage.set('pct-router-removed-defaults', JSON.stringify(removedDefaultKeys));
       await window.storage.set('pct-router-standardpay', String(standardPay));
       await window.storage.set('pct-router-frequency', frequency);
       await window.storage.set('pct-router-history', JSON.stringify(payHistory));
@@ -1304,47 +1392,48 @@ function wireAffordabilityCalculator(){
 
 function renderAffordRecurring(){
   const el = document.getElementById('affordRecurringResult');
+  if (!el) return;
   const amt = parseFloat(document.getElementById('affordRecurringAmt').value) || 0;
   if (amt <= 0){ el.innerHTML = ''; return; }
+  const redNote = (msg) => `<div class="buffer-note" style="background:#2E1E1E;border-color:#6B2A26;color:#E8A29C;">${msg}</div>`;
+  if (!(standardPay > 0)){ el.innerHTML = redNote('Set your standard pay (Buckets → Settings) above $0 first — the affordability calculator works off it.'); return; }
 
   const periods = PERIODS_PER_YEAR[frequency];
   const periodTarget = amt * 12 / periods;
   const newPct = periodTarget / standardPay * 100;
-
-  const save = channels.find(c=>c.key==='save');
-  const spend = channels.find(c=>c.key==='spend');
-  const flexPct = (save ? save.pct : 0) + (spend ? spend.pct : 0);
-  const remainingFlexPct = flexPct - newPct;
   const freqWord = AFFORD_FREQ_WORD[frequency];
 
+  // Flexible buckets (no fixed target) are the pool a new recurring cost comes
+  // from — key-agnostic, so renaming/removing/adding buckets never breaks this.
+  const flex = channels.filter(c => !c.hasTarget);
+  const flexPct = flex.reduce((s,c)=>s+c.pct, 0);
+  const remainingFlexPct = flexPct - newPct;
+
+  if (flexPct <= 0){
+    el.innerHTML = redNote('No flexible buckets to draw from — every bucket has a fixed target. Add a flexible bucket (one with no monthly target) or trim a fixed one.');
+    return;
+  }
   if (remainingFlexPct < 0){
-    const shortfallPct = Math.abs(remainingFlexPct);
-    const shortfallAmt = standardPay * shortfallPct / 100;
-    el.innerHTML = `
-      <div class="buffer-note" style="background:#2E1E1E;border-color:#6B2A26;color:#E8A29C;">
-        Doesn't fit without cutting a fixed bucket. This would need ${newPct.toFixed(1)}% of a standard paycheque (${fmtCents(periodTarget)}/${freqWord}), but Save + Spend together only have ${flexPct.toFixed(1)}%.
-        Short by ${fmtCents(shortfallAmt)}/${freqWord} — either trim a fixed bucket (Rent, Subscriptions, etc.) or this doesn't fit at your current pay.
-      </div>`;
+    const shortfallAmt = standardPay * Math.abs(remainingFlexPct) / 100;
+    const flexNames = flex.map(c=>escapeHtml(c.name)).join(' + ');
+    el.innerHTML = redNote(`Doesn't fit without cutting a fixed bucket. This would need ${newPct.toFixed(1)}% of a standard paycheque (${fmtCents(periodTarget)}/${freqWord}), but your flexible buckets (${flexNames}) only have ${flexPct.toFixed(1)}%. Short by ${fmtCents(shortfallAmt)}/${freqWord} — trim a fixed bucket or this doesn't fit at your current pay.`);
     return;
   }
 
-  const ratio = flexPct > 0 ? (save.pct / flexPct) : 0.5;
-  const newSavePct = remainingFlexPct * ratio;
-  const newSpendPct = remainingFlexPct - newSavePct;
-  const oldSaveAmt = standardPay * save.pct/100;
-  const oldSpendAmt = standardPay * spend.pct/100;
-  const newSaveAmt = standardPay * newSavePct/100;
-  const newSpendAmt = standardPay * newSpendPct/100;
-
+  // Split the remaining flexible room proportionally across each flexible bucket.
+  const rows = flex.map(c => {
+    const share = flexPct > 0 ? c.pct / flexPct : (1 / flex.length);
+    const newPctC = remainingFlexPct * share;
+    return { name: c.name, oldAmt: standardPay * c.pct / 100, newAmt: standardPay * newPctC / 100 };
+  });
   el.innerHTML = `
     <div class="buffer-note">
-      Fits. This would take ${newPct.toFixed(1)}% (${fmtCents(periodTarget)}/${freqWord}) out of Save + Spend, split proportionally:
+      Fits. This would take ${newPct.toFixed(1)}% (${fmtCents(periodTarget)}/${freqWord}) out of your flexible buckets, split proportionally:
     </div>
     <table style="margin-top:10px;">
       <thead><tr><th></th><th class="num">Now</th><th class="num">With this added</th></tr></thead>
       <tbody>
-        <tr><td>Save</td><td class="num">${fmtCents(oldSaveAmt)}</td><td class="num">${fmtCents(newSaveAmt)}</td></tr>
-        <tr><td>Spend</td><td class="num">${fmtCents(oldSpendAmt)}</td><td class="num">${fmtCents(newSpendAmt)}</td></tr>
+        ${rows.map(r=>`<tr><td>${escapeHtml(r.name)}</td><td class="num">${fmtCents(r.oldAmt)}</td><td class="num">${fmtCents(r.newAmt)}</td></tr>`).join('')}
       </tbody>
     </table>
     <p class="kpi-sub" style="margin-top:8px;">Annualized cost: ${fmtCents(amt*12)}/year. This is a preview only — your real buckets are unchanged.</p>
@@ -1353,33 +1442,40 @@ function renderAffordRecurring(){
 
 function renderAffordOnetime(){
   const el = document.getElementById('affordOnetimeResult');
+  if (!el) return;
   const cost = parseFloat(document.getElementById('affordOnetimeAmt').value) || 0;
   if (cost <= 0){ el.innerHTML = ''; return; }
+  const redNote = (msg) => `<div class="buffer-note" style="background:#2E1E1E;border-color:#6B2A26;color:#E8A29C;">${msg}</div>`;
+  if (!(standardPay > 0)){ el.innerHTML = redNote('Set your standard pay (Buckets → Settings) above $0 first.'); return; }
 
-  const save = channels.find(c=>c.key==='save');
-  const savePerPeriod = standardPay * (save ? save.pct : 0) / 100;
+  // The savings bucket to project against: an explicit Save bucket if present,
+  // otherwise any bucket named like "save", otherwise the first flexible bucket.
+  const flex = channels.filter(c => !c.hasTarget);
+  const saveBucket = channels.find(c=>c.key==='save') || channels.find(c=>/sav/i.test(c.name)) || flex[0];
+  const savePerPeriod = saveBucket ? standardPay * saveBucket.pct / 100 : 0;
   const freqWord = AFFORD_FREQ_WORD[frequency];
 
-  if (savePerPeriod <= 0){
-    el.innerHTML = `<div class="buffer-note" style="background:#2E1E1E;border-color:#6B2A26;color:#E8A29C;">Save bucket is currently 0% — nothing to project against.</div>`;
+  if (!saveBucket || savePerPeriod <= 0){
+    el.innerHTML = redNote('No flexible/savings bucket with a positive share to project against — give one (like Save) some percentage first.');
     return;
   }
 
+  const saveName = saveBucket.name;
   const periodsNeeded = Math.ceil(cost / savePerPeriod);
   const weeksPerPeriod = { weekly:1, biweekly:2, monthly:4.33 }[frequency];
   const weeksNeeded = Math.round(periodsNeeded * weeksPerPeriod);
 
   const loggedSaveTotal = payHistory.reduce((sum,h) => {
-    const c = (h.channels||[]).find(x=>x.name==='Save');
+    const c = (h.channels||[]).find(x=>x.name===saveName);
     return sum + (c ? c.amt : 0);
   }, 0);
   const pctOfLogged = loggedSaveTotal > 0 ? (cost/loggedSaveTotal*100) : null;
 
   el.innerHTML = `
     <div class="buffer-note">
-      At your current Save rate of ${fmtCents(savePerPeriod)}/${freqWord}, this would take <b>${periodsNeeded} pay period${periodsNeeded>1?'s':''}</b> (~${weeksNeeded} weeks) to save up from scratch.
+      At your current ${escapeHtml(saveName)} rate of ${fmtCents(savePerPeriod)}/${freqWord}, this would take <b>${periodsNeeded} pay period${periodsNeeded>1?'s':''}</b> (~${weeksNeeded} weeks) to save up from scratch.
     </div>
-    ${loggedSaveTotal > 0 ? `<p class="kpi-sub" style="margin-top:8px;">You've logged ${fmtCents(loggedSaveTotal)} to Save across your paycheque history — this purchase would be ${pctOfLogged.toFixed(0)}% of that. (Based on logged paycheques only, not your actual bank balance.)</p>` : ''}
+    ${loggedSaveTotal > 0 ? `<p class="kpi-sub" style="margin-top:8px;">You've logged ${fmtCents(loggedSaveTotal)} to ${escapeHtml(saveName)} across your paycheque history — this purchase would be ${pctOfLogged.toFixed(0)}% of that. (Based on logged paycheques only, not your actual bank balance.)</p>` : ''}
   `;
 }
 
