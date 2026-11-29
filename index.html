@@ -221,7 +221,7 @@
 /* =========================================================
    SHARED HELPERS
    ========================================================= */
-window.APP_BUILD = 'v11';
+window.APP_BUILD = 'v12';
 function fmt(n){ const s = n<0 ? '-' : ''; return s + '$' + Math.round(Math.abs(n)).toLocaleString(); }
 function fmtCents(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 const MONTH_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -268,6 +268,24 @@ const BUCKET_COLORS = ['#2E5C8A','#7F77DD','#D4537E','#5DCAA5','#EF9F27','#D9534
 function nextBucketColor(){
   const used = new Set(channels.map(c=>c.color));
   return BUCKET_COLORS.find(col=>!used.has(col)) || BUCKET_COLORS[channels.length % BUCKET_COLORS.length];
+}
+
+// A finite number or 0 — guards every place that reads a bucket's pct/target so a
+// bad stored value (e.g. a NaN serialised to null by an old recalc) can't crash.
+function safeNum(n){ return (typeof n === 'number' && isFinite(n)) ? n : 0; }
+
+// Heal channel objects loaded from storage/backup: coerce pct/target to finite
+// numbers, ensure a name, normalise hasTarget. Returns true if anything changed.
+function sanitizeChannels(){
+  let changed = false;
+  channels.forEach(c => {
+    if (typeof c.pct !== 'number' || !isFinite(c.pct)){ c.pct = 0; changed = true; }
+    if (typeof c.target !== 'number' || !isFinite(c.target)){ c.target = 0; changed = true; }
+    if (typeof c.name !== 'string' || !c.name){ c.name = 'Bucket'; changed = true; }
+    if (!c.color){ c.color = nextBucketColor(); changed = true; }
+    if (c.hasTarget !== true && c.hasTarget !== false){ c.hasTarget = !!c.hasTarget; changed = true; }
+  });
+  return changed;
 }
 
 const DEFAULT_ACCOUNTS = [
@@ -385,7 +403,7 @@ function renderTargetInputs(){
     const idx = parseInt(e.currentTarget.dataset.idx);
     const ch = channels[idx];
     if (!ch) return;
-    if (!confirm('Remove the “'+ch.name+'” bucket? Its '+ch.pct.toFixed(1)+'% will be freed up — recalculate or rebalance the others afterward.')) return;
+    if (!confirm('Remove the “'+ch.name+'” bucket? Its '+safeNum(ch.pct).toFixed(1)+'% will be freed up — recalculate or rebalance the others afterward.')) return;
     if (DEFAULTS.some(d=>d.key===ch.key) && !removedDefaultKeys.includes(ch.key)){
       removedDefaultKeys.push(ch.key);
       try{ await window.storage.set('pct-router-removed-defaults', JSON.stringify(removedDefaultKeys)); }catch(err){}
@@ -592,14 +610,14 @@ function buildChannelsDOM(){
           </select>
         </div>
         <div style="display:flex;gap:10px;align-items:center;">
-          <span class="ch-pct" id="pct-${i}">${ch.pct.toFixed(1)}%</span>
+          <span class="ch-pct" id="pct-${i}">${safeNum(ch.pct).toFixed(1)}%</span>
           <span style="display:flex;align-items:center;gap:2px;">
             <span style="color:var(--label);font-family:ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;font-size:15px;">$</span>
             <input type="number" class="ch-amt-input" id="amt-${i}" data-idx="${i}" step="0.01" min="0" style="width:90px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--text);font-family:ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;font-size:15px;font-weight:500;padding:4px 6px;text-align:right;">
           </span>
         </div>
       </div>
-      <input type="range" min="0" max="100" step="0.1" value="${ch.pct}" data-idx="${i}">
+      <input type="range" min="0" max="100" step="0.1" value="${safeNum(ch.pct)}" data-idx="${i}">
     </div>
   `;
   }).join('');
@@ -643,12 +661,13 @@ function updateBucketValues(){
   const net = parseFloat(document.getElementById('payAmt').value) || 0;
   const basis = net > 0 ? net : standardPay;
   channels.forEach((ch, i) => {
-    const amt = basis * ch.pct / 100;
+    const pct = safeNum(ch.pct);
+    const amt = basis * pct / 100;
     const slider = document.querySelector('input[type=range][data-idx="'+i+'"]');
-    if (slider && document.activeElement !== slider) slider.value = ch.pct;
+    if (slider && document.activeElement !== slider) slider.value = pct;
     const pctEl = document.getElementById('pct-'+i);
     const amtEl = document.getElementById('amt-'+i);
-    if (pctEl) pctEl.textContent = ch.pct.toFixed(1) + '%';
+    if (pctEl) pctEl.textContent = pct.toFixed(1) + '%';
     if (amtEl && document.activeElement !== amtEl) amtEl.value = amt.toFixed(2);
   });
 
@@ -703,6 +722,9 @@ async function loadBucketState(){
   try{ const fr = await window.storage.get('pct-router-frequency'); if(fr && fr.value) frequency = fr.value; }catch(e){}
   try{ const h = await window.storage.get('pct-router-history'); if(h && h.value) payHistory = JSON.parse(h.value); }catch(e){}
   try{ const rd = await window.storage.get('pct-router-removed-defaults'); if(rd && rd.value) removedDefaultKeys = JSON.parse(rd.value); }catch(e){}
+  if (sanitizeChannels()){
+    try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(e){}
+  }
   await migrateChannels();
 }
 
@@ -1254,6 +1276,7 @@ function buildAccountsSection(){
       removedDefaultKeys = Array.isArray(backup.removedDefaultKeys) ? backup.removedDefaultKeys : removedDefaultKeys;
       MONTHS = backup.months || MONTHS;
       TXNS = backup.transactions || TXNS;
+      sanitizeChannels();
 
       await migrateOwnTransferCategory();
 
