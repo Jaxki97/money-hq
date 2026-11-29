@@ -11,7 +11,7 @@ first load.
 
 - Live: https://jaxki97.github.io/money-hq/
 - Repo: https://github.com/Jaxki97/money-hq (public, GitHub Pages: main/root)
-- Current build: `v10` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
+- Current build: `v11` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
   **keep these in sync**).
 - User's main device: Mac mini, Safari "Add to Dock" web app. A separate
   "training log" app (repo `Jaxki97/My-Training-Log`) lives on their phone and
@@ -65,6 +65,29 @@ sole copy) and in backup JSON the user keeps locally.
 3. **Tabs fail loud** — `activateTab` wraps each tab's build in try/catch and
    renders an error card (showing build version, Chart-loaded status, stack)
    instead of silently refusing to open.
+
+## v11 changes (shipped)
+
+- **Buckets are now add/rename/removable** (Buckets → Settings). Each bucket row
+  has an inline-editable name and a ✕ remove; an "Add a new bucket" form creates
+  fixed (monthly target > 0) or flexible (no target) buckets with a colour from
+  `BUCKET_COLORS` / `nextBucketColor()`. Deleted built-in buckets are tracked in a
+  persisted `removedDefaultKeys` set (`pct-router-removed-defaults`) so
+  `migrateChannels` won't re-add them; custom buckets sort after defaults.
+  `removedDefaultKeys` round-trips through backup export/restore.
+- **Fixed the real recalc/affordability bug** (was the user's v10 complaint): the
+  affordability calculator hard-coded `c.key==='save'/'spend'`, so a missing or
+  renamed Save bucket threw `Cannot read properties of undefined (reading 'pct')`,
+  and because v10 coupled `recalculate()` to the affordability refresh, that throw
+  **also broke recalculate**. Now `renderAffordRecurring`/`renderAffordOnetime`
+  are key-agnostic (flexible pool = `channels.filter(c=>!c.hasTarget)`, savings
+  bucket falls back key→/sav/i name→first flexible), both guard `standardPay<=0`,
+  and `recalculate()` guards `standardPay<=0` + wraps its aux UI refreshes in
+  try/catch so an aux panel can never break the core recalc again.
+- **Gotcha for future bucket work:** never key bucket logic on a specific
+  `c.key`/name. Treat fixed vs flexible via `c.hasTarget`. `volatilityFor`,
+  `computeBucketCumulative`, `renderTransferSummary`, history, and recalc already
+  iterate `channels` generically.
 
 ## v10 changes (shipped)
 
