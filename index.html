@@ -221,7 +221,7 @@
 /* =========================================================
    SHARED HELPERS
    ========================================================= */
-window.APP_BUILD = 'v12';
+window.APP_BUILD = 'v13';
 function fmt(n){ const s = n<0 ? '-' : ''; return s + '$' + Math.round(Math.abs(n)).toLocaleString(); }
 function fmtCents(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 const MONTH_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -242,12 +242,12 @@ function showTab(id){
 // Neutral starter config. Real buckets, targets, and account names come from
 // your own backup file via Restore, or by editing these in the Buckets tab.
 const DEFAULTS = [
-  {key:'rent', name:'Rent', tag:'Chequing', pct:11.3, color:'#2E5C8A', target:0, hasTarget:true},
-  {key:'insurance', name:'Insurance', tag:'Chequing', pct:5.6, color:'#7F77DD', target:0, hasTarget:true},
-  {key:'subs', name:'Subscriptions', tag:'Chequing', pct:4.6, color:'#D4537E', target:0, hasTarget:true},
-  {key:'tfsa', name:'TFSA', tag:'Chequing', pct:11.3, color:'#5DCAA5', target:0, hasTarget:true},
-  {key:'groceries', name:'Groceries', tag:'Chequing', pct:7.9, color:'#EF9F27', target:0, hasTarget:true},
-  {key:'creditcard', name:'Credit card payment', tag:'Chequing', pct:9.0, color:'#D9534F', target:0, hasTarget:true},
+  {key:'rent', name:'Rent', tag:'Chequing', pct:11.3, color:'#2E5C8A', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'insurance', name:'Insurance', tag:'Chequing', pct:5.6, color:'#7F77DD', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'subs', name:'Subscriptions', tag:'Chequing', pct:4.6, color:'#D4537E', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'tfsa', name:'TFSA', tag:'Chequing', pct:11.3, color:'#5DCAA5', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'groceries', name:'Groceries', tag:'Chequing', pct:7.9, color:'#EF9F27', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'creditcard', name:'Credit card payment', tag:'Chequing', pct:9.0, color:'#D9534F', target:0, hasTarget:true, targetFreq:'monthly'},
   {key:'save', name:'Save', tag:'Savings', pct:25.2, color:'#3FAE8C', target:0, hasTarget:false},
   {key:'spend', name:'Spend', tag:'Chequing', pct:25.1, color:'#F2A93B', target:0, hasTarget:false}
 ];
@@ -274,6 +274,13 @@ function nextBucketColor(){
 // bad stored value (e.g. a NaN serialised to null by an old recalc) can't crash.
 function safeNum(n){ return (typeof n === 'number' && isFinite(n)) ? n : 0; }
 
+// A fixed expense can recur weekly, biweekly or monthly. We store the native
+// amount in c.target and its cadence in c.targetFreq, then convert to a monthly
+// figure here so all the downstream math (which works in months) is unchanged.
+const BUCKET_FREQS = ['weekly','biweekly','monthly'];
+const FREQ_TO_MONTHLY = { weekly: 52/12, biweekly: 26/12, monthly: 1 };
+function monthlyTargetOf(c){ return safeNum(c && c.target) * (FREQ_TO_MONTHLY[c && c.targetFreq] || 1); }
+
 // Heal channel objects loaded from storage/backup: coerce pct/target to finite
 // numbers, ensure a name, normalise hasTarget. Returns true if anything changed.
 function sanitizeChannels(){
@@ -281,6 +288,7 @@ function sanitizeChannels(){
   channels.forEach(c => {
     if (typeof c.pct !== 'number' || !isFinite(c.pct)){ c.pct = 0; changed = true; }
     if (typeof c.target !== 'number' || !isFinite(c.target)){ c.target = 0; changed = true; }
+    if (BUCKET_FREQS.indexOf(c.targetFreq) < 0){ c.targetFreq = 'monthly'; changed = true; }
     if (typeof c.name !== 'string' || !c.name){ c.name = 'Bucket'; changed = true; }
     if (!c.color){ c.color = nextBucketColor(); changed = true; }
     if (c.hasTarget !== true && c.hasTarget !== false){ c.hasTarget = !!c.hasTarget; changed = true; }
@@ -350,20 +358,28 @@ function renderTargetInputs(){
   };
   const nameInput = (c, idx) => `<input class="bucket-name-input" data-idx="${idx}" type="text" value="${escapeHtml(c.name)}" aria-label="Bucket name" style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px dashed var(--line);color:var(--text);font-size:14px;font-weight:500;padding:2px 0;">`;
   const removeBtn = (c, idx) => `<button class="bucket-remove ghost-btn" data-idx="${idx}" aria-label="Remove ${escapeHtml(c.name)} bucket" title="Remove bucket" style="padding:2px 9px;font-size:13px;flex:0 0 auto;">✕</button>`;
+  const freqSelectFor = (c, idx) => `<select class="cat-select bucket-freq" data-idx="${idx}" aria-label="How often this expense recurs" style="font-size:11px;padding:4px 6px;max-width:104px;">
+    ${BUCKET_FREQS.map(f=>`<option value="${f}" ${(c.targetFreq||'monthly')===f?'selected':''}>${f}</option>`).join('')}
+  </select>`;
 
   el.innerHTML = channels.map((c) => {
     const idx = channels.indexOf(c);
     if (c.hasTarget){
+      const hint = (c.targetFreq && c.targetFreq !== 'monthly') ? '≈ '+fmtCents(monthlyTargetOf(c))+'/mo' : '';
       return `
       <div class="channel">
         <div class="ch-top" style="gap:8px;align-items:center;">${nameInput(c, idx)}
           <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto;">
-            <span class="kpi-sub">$/mo</span>
-            <input class="ch-amt" data-idx="${idx}" type="number" step="5" value="${c.target}" style="width:88px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;">
+            <span class="kpi-sub">$</span>
+            <input class="ch-amt" data-idx="${idx}" type="number" step="5" value="${c.target}" style="width:78px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;">
+            ${freqSelectFor(c, idx)}
             ${removeBtn(c, idx)}
           </span>
         </div>
-        <div style="display:flex;justify-content:flex-end;margin-top:6px;">${acctSelectFor(c, idx)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;">
+          <span class="kpi-sub" id="freqhint-${idx}">${hint}</span>
+          ${acctSelectFor(c, idx)}
+        </div>
       </div>`;
     }
     return `
@@ -377,17 +393,39 @@ function renderTargetInputs(){
       <p class="kpi-sub" style="margin:0 0 8px;">Add a new bucket</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input id="newBucketName" type="text" placeholder="Bucket name (e.g. Gym)" class="note-input" style="flex:1;min-width:120px;">
-        <span style="display:flex;align-items:center;gap:4px;"><span class="kpi-sub">$/mo</span><input id="newBucketTarget" type="number" step="5" min="0" placeholder="optional" style="width:88px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;"></span>
+        <span style="display:flex;align-items:center;gap:4px;"><span class="kpi-sub">$</span><input id="newBucketTarget" type="number" step="5" min="0" placeholder="amount" style="width:78px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;"></span>
+        <select id="newBucketFreq" class="cat-select" style="max-width:104px;">${BUCKET_FREQS.map(f=>`<option value="${f}" ${f==='monthly'?'selected':''}>${f}</option>`).join('')}</select>
         <select id="newBucketAccount" class="cat-select" style="max-width:140px;">${accountOptions.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</select>
         <button class="primary" id="addBucketBtn" style="flex:0 0 auto;">+ Add</button>
       </div>
-      <p class="kpi-sub" style="margin:6px 0 0;">Give a monthly target for a fixed expense, or leave it blank for a flexible bucket. Hit Recalculate after adding.</p>
+      <p class="kpi-sub" style="margin:6px 0 0;">Enter the expense amount and how often it recurs (weekly, biweekly or monthly) — it's converted to a monthly figure automatically. Leave the amount blank for a flexible bucket. Hit Recalculate after adding.</p>
       <p class="status-msg" id="addBucketMsg" style="color:var(--red);"></p>
     </div>`;
 
-  el.querySelectorAll('.ch-amt[data-idx]').forEach(inp => inp.addEventListener('input', e => {
-    channels[parseInt(e.target.dataset.idx)].target = parseFloat(e.target.value) || 0;
+  const refreshFreqHint = (idx) => {
+    const hintEl = document.getElementById('freqhint-'+idx);
+    const c = channels[idx];
+    if (hintEl && c) hintEl.textContent = (c.hasTarget && c.targetFreq && c.targetFreq !== 'monthly') ? '≈ '+fmtCents(monthlyTargetOf(c))+'/mo' : '';
+  };
+  el.querySelectorAll('.ch-amt[data-idx]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const idx = parseInt(e.target.dataset.idx);
+      channels[idx].target = parseFloat(e.target.value) || 0;
+      refreshFreqHint(idx);
+      renderPayFixedSummary();
+      if (typeof updateRecalcPrompt === 'function') updateRecalcPrompt();
+    });
+    inp.addEventListener('change', async e => {   // persist the edited amount on blur
+      try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
+    });
+  });
+  el.querySelectorAll('.bucket-freq[data-idx]').forEach(sel => sel.addEventListener('change', async e => {
+    const idx = parseInt(e.target.dataset.idx);
+    channels[idx].targetFreq = BUCKET_FREQS.indexOf(e.target.value) >= 0 ? e.target.value : 'monthly';
+    refreshFreqHint(idx);
+    try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
     renderPayFixedSummary();
+    if (typeof updateRecalcPrompt === 'function') updateRecalcPrompt();
   }));
   el.querySelectorAll('.bucket-name-input[data-idx]').forEach(inp => inp.addEventListener('change', async e => {
     const idx = parseInt(e.target.dataset.idx);
@@ -434,8 +472,10 @@ function renderTargetInputs(){
     if (channels.some(c=>c.name.toLowerCase()===name.toLowerCase())){ if (msg) msg.textContent = 'You already have a bucket named “'+name+'”.'; return; }
     if (msg) msg.textContent = '';
     const target = parseFloat(targetEl.value) || 0;
+    const freqEl = document.getElementById('newBucketFreq');
+    const targetFreq = (freqEl && BUCKET_FREQS.indexOf(freqEl.value) >= 0) ? freqEl.value : 'monthly';
     const tag = acctEl.value || (accounts[0] ? accounts[0].name : 'Chequing');
-    channels.push({ key: 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, tag, pct:0, color: nextBucketColor(), target, hasTarget: target > 0 });
+    channels.push({ key: 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, tag, pct:0, color: nextBucketColor(), target, targetFreq, hasTarget: target > 0 });
     try{ await window.storage.set('pct-router-config', JSON.stringify(channels)); }catch(err){}
     renderTargetInputs();
     renderBuckets();
@@ -455,7 +495,7 @@ function recalculate(){
   const withoutTarget = channels.filter(c => !c.hasTarget);
   let usedPct = 0;
   withTarget.forEach(c => {
-    const periodTarget = c.target * 12 / periods;
+    const periodTarget = monthlyTargetOf(c) * 12 / periods;
     c.pct = Math.round((periodTarget / standardPay * 100) * 10) / 10;
     usedPct += c.pct;
   });
@@ -533,11 +573,11 @@ function renderBalancePanel(){
     const bucketTotal = cumTotals[c.name] || 0;
     let targetPct=null, targetAmt=null, targetDisplayAmt=null, deviationPct=null, surplusVal, surplusLabel;
     if (c.hasTarget){
-      targetAmt = c.target * 12 / periods;
+      targetAmt = monthlyTargetOf(c) * 12 / periods;
       targetPct = standardPay > 0 ? targetAmt/standardPay*100 : 0;
       targetDisplayAmt = basis * targetPct/100;
       deviationPct = c.pct - targetPct;
-      const expectedCum = c.target * monthsElapsed;
+      const expectedCum = monthlyTargetOf(c) * monthsElapsed;
       surplusVal = bucketTotal - expectedCum;
       surplusLabel = (surplusVal>=0?'+':'') + fmtCents(surplusVal);
     } else {
@@ -769,7 +809,7 @@ function renderPayFixedSummary(){
   const periods = PERIODS_PER_YEAR[frequency];
   const net = parseFloat(document.getElementById('payAmt')?.value) || 0;
   const basis = net > 0 ? net : standardPay;
-  const fixedPerPeriod = channels.filter(c => c.hasTarget).reduce((s,c) => s + (c.target*12/periods), 0);
+  const fixedPerPeriod = channels.filter(c => c.hasTarget).reduce((s,c) => s + (monthlyTargetOf(c)*12/periods), 0);
   const flexible = basis - fixedPerPeriod;
   const freqWord = {weekly:'week', biweekly:'2 weeks', monthly:'month'}[frequency];
   const basisLabel = net > 0 ? 'this pay' : `a standard ${freqWord}`;
@@ -830,7 +870,7 @@ function updateRecalcPrompt(){
   let mismatch = false;
   if (standardPay > 0){
     channels.filter(c => c.hasTarget && c.target > 0).forEach(c => {
-      const implied = Math.round((c.target * 12 / periods / standardPay * 100) * 10) / 10;
+      const implied = Math.round((monthlyTargetOf(c) * 12 / periods / standardPay * 100) * 10) / 10;
       if (Math.abs(implied - c.pct) > 0.1) mismatch = true;
     });
   }
@@ -1033,7 +1073,7 @@ function buildBucketsSection(){
           channels: channels.map(c => {
             let targetPct = null, targetAmt = null;
             if (c.hasTarget){
-              targetAmt = c.target * 12 / periods;
+              targetAmt = monthlyTargetOf(c) * 12 / periods;
               targetPct = standardPay > 0 ? (targetAmt/standardPay*100) : null;
             }
             return {
