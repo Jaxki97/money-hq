@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Helpmebudget</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#221E17">
+<meta name="theme-color" content="#051F14">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,11 +14,14 @@
 <script src="storage-shim.js"></script>
 <style>
   :root{
-    --bg:#F1E9D8; --panel:#FFFDF9; --panel-2:#F2E8D6; --line:#E4D6BC;
-    --label:#8C8171; --text:#221E17; --amber:#D9713A; --amber-dim:#F7E1C4;
-    --teal:#6B8F63; --teal-dim:#E4EBDF; --red:#C1553B; --purple:#B98089; --blue:#5C7A99;
-    --font-serif: Georgia, 'Times New Roman', serif;
-    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color-scheme: dark;
+    --bg:#051F14;
+    --panel:rgba(255,255,255,0.07); --panel-2:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.16);
+    --label:#E3E6E5; --text:#FFFFFF; --ink:#06301E;
+    --amber:#FFFFFF; --amber-dim:rgba(255,255,255,0.15);
+    --teal:#7FD1A8; --teal-dim:rgba(127,209,168,0.15); --red:#FF8A7A; --purple:#C9A7D9; --blue:#8FB8E0;
+    --font-serif: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive;
+    --font-sans: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive;
     --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
   }
   *{box-sizing:border-box;}
@@ -197,31 +200,137 @@
 
   .section{display:none;}
   .section.active{display:block;}
+
+/* ===== v14 Liquid Glass theme, from the "Frosted Glass Dashboard" design.
+   Appended after the original rules so it overrides them. ===== */
+@font-face{font-family:'Caveat';src:url('fonts/caveat-latin.woff2') format('woff2');font-weight:400 700;font-style:normal;font-display:swap;}
+
+/* Page + embossed "$" pattern (fixed, behind everything) */
+body{background:var(--bg);color:var(--text);padding:5vh 4%;min-height:100vh;}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-color:#051F14;background-size:112px 192px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='192'%3E%3Cdefs%3E%3Cfilter id='h' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='0.8'/%3E%3C/filter%3E%3Cfilter id='s' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3C/defs%3E%3Cg font-family='Helvetica Neue,Helvetica,Arial,sans-serif' font-size='56' font-weight='700'%3E%3Cg fill='%23FFFFFF' fill-opacity='0.14' filter='url(%23h)'%3E%3Ctext x='10.5' y='66.5'%3E$%3C/text%3E%3Ctext x='68.5' y='162.5'%3E$%3C/text%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.7' filter='url(%23s)'%3E%3Ctext x='14' y='70'%3E$%3C/text%3E%3Ctext x='72' y='166'%3E$%3C/text%3E%3C/g%3E%3Cg fill='%230A2B1D'%3E%3Ctext x='12' y='68'%3E$%3C/text%3E%3Ctext x='70' y='164'%3E$%3C/text%3E%3C/g%3E%3C/g%3E%3C/svg%3E");}
+
+/* Layout: sidebar + main panel */
+.shell{max-width:1400px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px;}
+.sidebar{flex:0 1 236px;min-width:200px;padding:24px 16px;display:flex;flex-direction:column;gap:28px;}
+.main-panel{flex:999 1 560px;min-width:0;padding:36px;display:flex;flex-direction:column;gap:24px;}
+@media (min-width:900px){ .sidebar.lg{position:sticky;top:5vh;min-height:90vh;} } /* .sidebar.lg so it beats .lg{position:relative} below */
+@media (max-width:899px){
+  body{padding:16px 12px 48px;}
+  .sidebar{flex-basis:100%;min-height:0;padding:18px 14px;gap:16px;}
+  .main-panel{padding:22px 16px;}
+  .tabs{flex-direction:row !important;flex-wrap:wrap;}
+}
+
+/* Liquid glass surface (sidebar + main panel). Values match the design. */
+.lg{position:relative;isolation:isolate;border-radius:28px;
+  background:linear-gradient(160deg,rgba(255,255,255,0.11) 0%,rgba(255,255,255,0.05) 45%,rgba(255,255,255,0.08) 100%);
+  -webkit-backdrop-filter:blur(6px) saturate(180%) brightness(1.06);backdrop-filter:blur(6px) saturate(180%) brightness(1.06);
+  border:1px solid rgba(255,255,255,0.10);
+  box-shadow:0 50px 80px -30px rgba(0,0,0,0.6),0 22px 40px -16px rgba(0,0,0,0.4),0 4px 12px rgba(0,0,0,0.22),inset 0 1px 0 rgba(255,255,255,0.35),inset 0 -18px 36px -24px rgba(0,0,0,0.28);}
+.lg::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(135deg,rgba(255,255,255,0.72) 0%,rgba(255,255,255,0.16) 20%,rgba(255,255,255,0) 42%,rgba(255,255,255,0) 62%,rgba(255,255,255,0.14) 82%,rgba(255,255,255,0.42) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2;}
+.lg::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(120% 55% at 0% 0%,rgba(255,255,255,0.10),rgba(255,255,255,0) 60%),radial-gradient(90% 45% at 100% 100%,rgba(255,255,255,0.05),rgba(255,255,255,0) 60%);pointer-events:none;z-index:-1;}
+@media (prefers-reduced-transparency: reduce){
+  .lg{background:#162F24;-webkit-backdrop-filter:none;backdrop-filter:none;}
+  body::before{display:none;}
+}
+
+/* Sidebar contents */
+.sidebar .brand{margin:0;padding:0 10px;gap:12px;}
+.brand-name{font-size:24px;font-weight:700;color:#fff;white-space:nowrap;}
+.tabs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border-bottom:none;}
+.tab-btn{min-height:48px;padding:0 14px;display:flex;align-items:center;gap:12px;border-radius:16px;border:1px solid transparent;background:transparent;color:#fff;font-size:21px;font-weight:600;text-align:left;box-shadow:none;}
+.tab-btn:hover{background:rgba(255,255,255,0.06);border-color:transparent;}
+.tab-btn.active,.tab-btn.primary-tab.active{background:linear-gradient(180deg,rgba(255,255,255,0.20),rgba(255,255,255,0.08));border-color:rgba(255,255,255,0.22);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,0.55),inset 0 -1px 0 rgba(255,255,255,0.10),0 8px 18px -8px rgba(0,0,0,0.5);}
+.tab-btn.primary-tab{color:#fff;}
+.tab-btn svg{flex:0 0 auto;}
+.sidebar-foot{margin-top:auto;padding:14px;display:flex;flex-direction:column;gap:2px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);}
+.foot-title{font-size:20px;font-weight:600;}
+.sidebar-foot .hero-date{margin:0;font-size:16px;color:var(--label);}
+@media (max-width:899px){ .sidebar-foot{display:none;} }
+
+/* Keep charts inside their cards when the layout narrows */
+.chart-box{max-width:100%;overflow:hidden;}
+
+/* Main panel heading */
+.panel-head h1{font-size:44px;font-weight:600;letter-spacing:-0.01em;margin:0;color:#fff;}
+
+/* Tiles, cards and headline cards (the design's inner tiles) */
+.kpi,.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:none;}
+.card h2,.card-title{font-size:22px;font-weight:600;}
+.kpi-val{font-size:32px;font-weight:600;}
+.kpi-hero{border-radius:18px;box-shadow:none;border:1px solid rgba(255,255,255,0.16);}
+.kpi-hero-val{font-size:38px;font-weight:600;}
+.kpi-hero.black{background:#FFFFFF;color:var(--ink);border-color:#FFFFFF;}
+.kpi-hero.black .kpi-hero-caption{color:#3D5A4C;}
+.kpi-hero.orange{background:rgba(255,255,255,0.26);color:#fff;}
+.kpi-hero.orange .kpi-hero-caption{color:var(--label);}
+.kpi-hero.peach{background:rgba(255,255,255,0.15);color:#fff;}
+.kpi-hero.blue{background:var(--panel);color:#fff;}
+.kpi-hero.blue .kpi-hero-caption{color:var(--label);}
+
+/* Buttons: translucent pills; primary = white pill with dark green text */
+button{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.3);color:#fff;}
+button:hover{border-color:rgba(255,255,255,0.6);}
+.btn-row button,button.primary-btn,button.ghost-btn,.freq-btn{min-height:44px;}
+button.primary,button.primary-btn,.freq-btn.active,.chip-btn.active{background:#FFFFFF;border-color:#FFFFFF;color:var(--ink);font-weight:700;}
+button.primary:hover,button.primary-btn:hover{opacity:0.9;}
+button.ghost-btn{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.3);color:#fff;}
+.chip-btn{background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.2);color:#fff;}
+.chip-btn:hover{border-color:rgba(255,255,255,0.6);color:#fff;}
+
+/* Inputs */
+.note-input,.cat-select,.pay-input input,.goal-add-input{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.24);border-radius:12px;color:#fff;}
+.cat-select option{background:#162F24;color:#fff;}
+.pay-input input:focus,.cat-select.pending-edit{border-color:#fff;box-shadow:0 0 0 1px #fff;}
+input[type=range]{background:rgba(255,255,255,0.18);}
+input[type=range]::-webkit-slider-thumb{background:#fff;border-color:#162F24;}
+input[type=range]::-moz-range-thumb{background:#fff;border-color:#162F24;}
+input[type=range]:active::-webkit-slider-thumb,input[type=range]:active::-moz-range-thumb{box-shadow:0 0 0 6px rgba(255,255,255,0.18);}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+
+/* Tables, notes, popovers */
+th{background:rgba(255,255,255,0.06);}
+.balance-table tr:hover td{background:rgba(255,255,255,0.05);}
+.buffer-note{color:var(--teal);}
+.info .info-pop{background:#FFFFFF;color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,0.45);}
+.drop-zone{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.24);}
+
+/* Type scale for Caveat (it runs ~25% small): every size under 16px raised, floor 14px */
+.subtitle,.hero-date,.preview-summary,.drop-zone .big-label{font-size:17px;}
+table,button,.tab-btn.add-tab,.ch-pct,.pay-input input{font-size:16px;}
+.kpi-sub,.card-note,.status-msg,.total-row,.goal-pct,.empty,.buffer-note,.drop-zone .small-label,.cat-select,.note-input,.info .info-pop,.flow-label-amt{font-size:15px;}
+.kpi-label,th,.cat-pill,.chip-btn,.hero-stat-label,.volatility-pill,.ch-acct{font-size:14px;}
+.ch-name,.flow-label-name{font-size:17px;}
+.ch-amt{font-size:22px;}
+.hero-stat-delta{font-size:16px;}
+.info{width:18px;height:18px;font-size:13px;}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="hero-row">
-    <div>
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 96 96" width="30" height="30" aria-hidden="true"><rect width="96" height="96" rx="22" fill="#221E17"/><circle cx="48" cy="48" r="26" fill="none" stroke="#D9713A" stroke-width="6"/><text x="48" y="62" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="40" font-weight="700" fill="#F1E9D8">$</text></svg>
-        <span class="brand-name">Helpmebudget</span>
-      </div>
-      <p class="hero-date" id="heroDate"></p>
-      <h1>Welcome back</h1>
+<div class="shell">
+  <aside class="sidebar lg">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 96 96" width="34" height="34" aria-hidden="true"><rect width="96" height="96" rx="22" fill="#0A2B1D"/><circle cx="48" cy="48" r="26" fill="none" stroke="#FFFFFF" stroke-width="6"/><text x="48" y="62" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="40" font-weight="700" fill="#FFFFFF">$</text></svg>
+      <span class="brand-name">Helpmebudget</span>
     </div>
-  </div>
-
-  <div class="tabs" id="tabs"></div>
-
-  <div id="sections"></div>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+    <div class="sidebar-foot">
+      <span class="foot-title">Welcome back</span>
+      <span class="hero-date" id="heroDate"></span>
+    </div>
+  </aside>
+  <main class="main-panel lg">
+    <header class="panel-head"><h1 id="panelTitle">Overview</h1></header>
+    <div id="sections"></div>
+  </main>
 </div>
 
 <script>
 /* =========================================================
    SHARED HELPERS
    ========================================================= */
-window.APP_BUILD = 'v13';
+window.APP_BUILD = 'v14';
+if (window.Chart){ Chart.defaults.font.family = "'Caveat', cursive"; Chart.defaults.font.size = 15; Chart.defaults.color = '#E3E6E5'; Chart.defaults.borderColor = 'rgba(255,255,255,0.12)'; }
 function fmt(n){ const s = n<0 ? '-' : ''; return s + '$' + Math.round(Math.abs(n)).toLocaleString(); }
 function fmtCents(n){ return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 const MONTH_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -231,9 +340,23 @@ function monthShort(m){ if (typeof m !== 'string' || m.indexOf('-') < 0) return 
 
 const tabsEl = document.getElementById('tabs');
 const sectionsEl = document.getElementById('sections');
+const TAB_LABELS = { overview:'Overview', buckets:'Buckets', history:'History', accounts:'Accounts' };
+const TAB_ICON_ATTRS = 'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const TAB_ICONS = {
+  overview: '<svg ' + TAB_ICON_ATTRS + '><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>',
+  buckets:  '<svg ' + TAB_ICON_ATTRS + '><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/></svg>',
+  history:  '<svg ' + TAB_ICON_ATTRS + '><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  accounts: '<svg ' + TAB_ICON_ATTRS + '><path d="m12 3 9 5H3z"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8"/><path d="M3 21h18"/></svg>'
+};
 function showTab(id){
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab===id));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    const on = b.dataset.tab === id;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.dataset.section===id));
+  const t = document.getElementById('panelTitle');
+  if (t) t.textContent = TAB_LABELS[id] || 'Helpmebudget';
 }
 
 /* =========================================================
@@ -242,14 +365,14 @@ function showTab(id){
 // Neutral starter config. Real buckets, targets, and account names come from
 // your own backup file via Restore, or by editing these in the Buckets tab.
 const DEFAULTS = [
-  {key:'rent', name:'Rent', tag:'Chequing', pct:11.3, color:'#2E5C8A', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'insurance', name:'Insurance', tag:'Chequing', pct:5.6, color:'#7F77DD', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'subs', name:'Subscriptions', tag:'Chequing', pct:4.6, color:'#D4537E', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'tfsa', name:'TFSA', tag:'Chequing', pct:11.3, color:'#5DCAA5', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'groceries', name:'Groceries', tag:'Chequing', pct:7.9, color:'#EF9F27', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'creditcard', name:'Credit card payment', tag:'Chequing', pct:9.0, color:'#D9534F', target:0, hasTarget:true, targetFreq:'monthly'},
-  {key:'save', name:'Save', tag:'Savings', pct:25.2, color:'#3FAE8C', target:0, hasTarget:false},
-  {key:'spend', name:'Spend', tag:'Chequing', pct:25.1, color:'#F2A93B', target:0, hasTarget:false}
+  {key:'rent', name:'Rent', tag:'Chequing', pct:11.3, color:'#7FA8D9', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'insurance', name:'Insurance', tag:'Chequing', pct:5.6, color:'#A9A3F0', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'subs', name:'Subscriptions', tag:'Chequing', pct:4.6, color:'#F08FB0', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'tfsa', name:'TFSA', tag:'Chequing', pct:11.3, color:'#7FE0BF', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'groceries', name:'Groceries', tag:'Chequing', pct:7.9, color:'#F5B95C', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'creditcard', name:'Credit card payment', tag:'Chequing', pct:9.0, color:'#FF8A7A', target:0, hasTarget:true, targetFreq:'monthly'},
+  {key:'save', name:'Save', tag:'Savings', pct:25.2, color:'#9BD88B', target:0, hasTarget:false},
+  {key:'spend', name:'Spend', tag:'Chequing', pct:25.1, color:'#F7CC6B', target:0, hasTarget:false}
 ];
 const PERIODS_PER_YEAR = { weekly: 52, biweekly: 26, monthly: 12 };
 const FREQ_LABEL = { weekly: 'Standard weekly pay (take-home)', biweekly: 'Standard biweekly pay (take-home)', monthly: 'Standard monthly pay (take-home)' };
@@ -264,7 +387,7 @@ let payHistory = [];
 let removedDefaultKeys = [];
 
 // Palette for user-added buckets — pick the first colour not already in use.
-const BUCKET_COLORS = ['#2E5C8A','#7F77DD','#D4537E','#5DCAA5','#EF9F27','#D9534F','#3FAE8C','#F2A93B','#6B8F63','#9B7B93','#C1553B','#8C8171','#3FA7A0','#B98089'];
+const BUCKET_COLORS = ['#7FA8D9','#A9A3F0','#F08FB0','#7FE0BF','#F5B95C','#FF8A7A','#9BD88B','#F7CC6B','#A8C79E','#C9A9C1','#E8896F','#C7BFB2','#6FCFC8','#E0AAB3'];
 function nextBucketColor(){
   const used = new Set(channels.map(c=>c.color));
   return BUCKET_COLORS.find(col=>!used.has(col)) || BUCKET_COLORS[channels.length % BUCKET_COLORS.length];
@@ -281,6 +404,14 @@ const BUCKET_FREQS = ['weekly','biweekly','monthly'];
 const FREQ_TO_MONTHLY = { weekly: 52/12, biweekly: 26/12, monthly: 1 };
 function monthlyTargetOf(c){ return safeNum(c && c.target) * (FREQ_TO_MONTHLY[c && c.targetFreq] || 1); }
 
+// v14 theme: stored buckets keep their saved colour, so remap the old light-theme palette.
+const LEGACY_BUCKET_COLOR_MAP = {
+  '#2E5C8A':'#7FA8D9','#7F77DD':'#A9A3F0','#D4537E':'#F08FB0','#5DCAA5':'#7FE0BF',
+  '#EF9F27':'#F5B95C','#D9534F':'#FF8A7A','#3FAE8C':'#9BD88B','#F2A93B':'#F7CC6B',
+  '#6B8F63':'#A8C79E','#9B7B93':'#C9A9C1','#C1553B':'#E8896F','#8C8171':'#C7BFB2',
+  '#3FA7A0':'#6FCFC8','#B98089':'#E0AAB3'
+};
+
 // Heal channel objects loaded from storage/backup: coerce pct/target to finite
 // numbers, ensure a name, normalise hasTarget. Returns true if anything changed.
 function sanitizeChannels(){
@@ -291,6 +422,8 @@ function sanitizeChannels(){
     if (BUCKET_FREQS.indexOf(c.targetFreq) < 0){ c.targetFreq = 'monthly'; changed = true; }
     if (typeof c.name !== 'string' || !c.name){ c.name = 'Bucket'; changed = true; }
     if (!c.color){ c.color = nextBucketColor(); changed = true; }
+    const remapped = typeof c.color === 'string' && LEGACY_BUCKET_COLOR_MAP[c.color.toUpperCase()];
+    if (remapped){ c.color = remapped; changed = true; }
     if (c.hasTarget !== true && c.hasTarget !== false){ c.hasTarget = !!c.hasTarget; changed = true; }
   });
   return changed;
@@ -357,8 +490,8 @@ function renderTargetInputs(){
     </select>`;
   };
   const nameInput = (c, idx) => `<input class="bucket-name-input" data-idx="${idx}" type="text" value="${escapeHtml(c.name)}" aria-label="Bucket name" style="flex:1;min-width:0;background:transparent;border:none;border-bottom:1px dashed var(--line);color:var(--text);font-size:14px;font-weight:500;padding:2px 0;">`;
-  const removeBtn = (c, idx) => `<button class="bucket-remove ghost-btn" data-idx="${idx}" aria-label="Remove ${escapeHtml(c.name)} bucket" title="Remove bucket" style="padding:2px 9px;font-size:13px;flex:0 0 auto;">✕</button>`;
-  const freqSelectFor = (c, idx) => `<select class="cat-select bucket-freq" data-idx="${idx}" aria-label="How often this expense recurs" style="font-size:11px;padding:4px 6px;max-width:104px;">
+  const removeBtn = (c, idx) => `<button class="bucket-remove ghost-btn" data-idx="${idx}" aria-label="Remove ${escapeHtml(c.name)} bucket" title="Remove bucket" style="padding:2px 9px;font-size:16px;flex:0 0 auto;">✕</button>`;
+  const freqSelectFor = (c, idx) => `<select class="cat-select bucket-freq" data-idx="${idx}" aria-label="How often this expense recurs" style="font-size:14px;padding:4px 6px;max-width:104px;">
     ${BUCKET_FREQS.map(f=>`<option value="${f}" ${(c.targetFreq||'monthly')===f?'selected':''}>${f}</option>`).join('')}
   </select>`;
 
@@ -615,7 +748,7 @@ function renderBalancePanel(){
                   : `<div class="kpi-sub">no fixed target</div><div>${r.pct.toFixed(1)}% (${fmtCents(r.amt)})</div>`}
               </td>
               <td class="num ${r.hasTarget ? (r.surplusVal>=0?'dev-pos':'dev-neg') : ''}">${r.surplusLabel}</td>
-              <td><button class="ghost-btn" data-key="${r.key}" style="padding:4px 10px;font-size:11px;">${actionWord}</button></td>
+              <td><button class="ghost-btn" data-key="${r.key}" style="padding:4px 10px;font-size:14px;">${actionWord}</button></td>
             </tr>
           `).join('')}
         </tbody>
@@ -645,7 +778,7 @@ function buildChannelsDOM(){
     <div class="channel">
       <div class="ch-top">
         <div class="ch-name">${ch.name}
-          <select class="cat-select acct-reassign-row" data-idx="${i}" style="font-size:10px;padding:2px 8px;border-radius:999px;max-width:140px;">
+          <select class="cat-select acct-reassign-row" data-idx="${i}" style="font-size:13px;padding:2px 8px;border-radius:999px;max-width:140px;">
             ${acctOpts.map(name => `<option value="${name}" ${name===ch.tag?'selected':''}>${name}</option>`).join('')}
           </select>
         </div>
@@ -990,7 +1123,7 @@ function buildBucketsSection(){
         <div class="channel" style="padding-top:0;">
           <div class="ch-top"><div class="ch-name" id="stdPayLabel">Standard pay per period</div>
             <span style="display:flex;align-items:center;gap:8px;">
-              <span id="stdPaySaved" style="display:none;color:var(--teal);font-size:12px;white-space:nowrap;">Saved ✓</span>
+              <span id="stdPaySaved" style="display:none;color:var(--teal);font-size:15px;white-space:nowrap;">Saved ✓</span>
               <input class="ch-amt" id="setStdPay" type="number" step="10" min="0" style="width:110px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;color:var(--amber);text-align:right;padding:6px 8px;">
             </span>
           </div>
@@ -1230,12 +1363,12 @@ function buildAccountsSection(){
         <input type="file" id="importBackupFile" accept=".json" style="display:none;">
       </div>
       <p class="status-msg" id="exportBackupMsg"></p>
-      <div id="storageDiag" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-family:var(--font-mono);font-size:12px;color:var(--label);line-height:1.6;"></div>
+      <div id="storageDiag" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-family:var(--font-mono);font-size:15px;color:var(--label);line-height:1.6;"></div>
       <div class="btn-row" style="margin-top:10px;">
-        <button class="ghost-btn" id="refreshDiagBtn" style="padding:5px 12px;font-size:11px;">Refresh storage status</button>
-        <button class="ghost-btn" id="refreshAppBtn" style="padding:5px 12px;font-size:11px;">Refresh app &amp; clear cache</button>
+        <button class="ghost-btn" id="refreshDiagBtn" style="padding:5px 12px;font-size:14px;">Refresh storage status</button>
+        <button class="ghost-btn" id="refreshAppBtn" style="padding:5px 12px;font-size:14px;">Refresh app &amp; clear cache</button>
       </div>
-      <p class="card-note" style="font-size:11px;margin-top:6px;">Use <strong>Refresh app</strong> if a tab won't open or you're stuck on an old version — it reloads the latest app and keeps your data.</p>
+      <p class="card-note" style="font-size:14px;margin-top:6px;">Use <strong>Refresh app</strong> if a tab won't open or you're stuck on an old version — it reloads the latest app and keeps your data.</p>
     </div>
     <div class="card">
       <h2>Your accounts</h2>
@@ -1381,7 +1514,7 @@ function renderAccountsList(){
             <td><span class="cat-pill">${a.type}</span></td>
             <td class="num">${stats.count}</td>
             <td class="kpi-sub">${stats.minDate ? stats.minDate+' → '+stats.maxDate : 'no transactions yet'}</td>
-            <td class="acct-action-cell" data-cell="${a.id}"><button class="ghost-btn acct-remove-btn" data-del="${a.id}" style="padding:5px 12px;font-size:11px;">Remove</button></td>
+            <td class="acct-action-cell" data-cell="${a.id}"><button class="ghost-btn acct-remove-btn" data-del="${a.id}" style="padding:5px 12px;font-size:14px;">Remove</button></td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -1395,9 +1528,9 @@ function renderAccountsList(){
       if (!cell) return;
       cell.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;">
-          <span style="font-size:11px;color:var(--red);">Remove ${acc.name}?</span>
-          <button class="ghost-btn acct-confirm-btn" style="padding:5px 12px;font-size:11px;border-color:var(--red);color:var(--red);">Yes, remove</button>
-          <button class="ghost-btn acct-cancel-btn" style="padding:5px 12px;font-size:11px;">Cancel</button>
+          <span style="font-size:14px;color:var(--red);">Remove ${acc.name}?</span>
+          <button class="ghost-btn acct-confirm-btn" style="padding:5px 12px;font-size:14px;border-color:var(--red);color:var(--red);">Yes, remove</button>
+          <button class="ghost-btn acct-cancel-btn" style="padding:5px 12px;font-size:14px;">Cancel</button>
         </div>
       `;
       cell.querySelector('.acct-confirm-btn').addEventListener('click', async () => {
@@ -1700,18 +1833,18 @@ function renderHistoryBucketChart(name){
 
   const datasets = [];
   if (hasTarget){
-    datasets.push({ label:'Target', data: months.map(m=>data[m].target), borderColor:'#5C7A99', backgroundColor:'#5C7A99', tension:0.2, pointRadius:3 });
-    datasets.push({ label:'Deviation', data: months.map(m=>data[m].actual - data[m].target), borderColor:'#C1553B', backgroundColor:'#C1553B', tension:0.2, pointRadius:3 });
+    datasets.push({ label:'Target', data: months.map(m=>data[m].target), borderColor:'#FFFFFF', backgroundColor:'#FFFFFF', tension:0.2, pointRadius:3 });
+    datasets.push({ label:'Deviation', data: months.map(m=>data[m].actual - data[m].target), borderColor:'#FF8A7A', backgroundColor:'#FF8A7A', tension:0.2, pointRadius:3 });
   } else {
-    datasets.push({ label:'Amount (no fixed target for this bucket)', data: months.map(m=>data[m].actual), borderColor:'#6B8F63', backgroundColor:'#6B8F63', tension:0.2, pointRadius:3 });
+    datasets.push({ label:'Amount (no fixed target for this bucket)', data: months.map(m=>data[m].actual), borderColor:'#FFFFFF', backgroundColor:'#FFFFFF', tension:0.2, pointRadius:3 });
   }
 
   chartInstances['hist-current'] = new Chart(canvas, {
     type:'line',
     data:{ labels, datasets },
     options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{position:'bottom', labels:{boxWidth:10, color:'#8C8171'}} },
-      scales:{ y:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#8C8171' }, grid:{color:'#E4D6BC'} }, x:{ ticks:{color:'#8C8171'}, grid:{display:false} } } }
+      plugins:{ legend:{position:'bottom', labels:{boxWidth:10, color:'#E3E6E5'}} },
+      scales:{ y:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#E3E6E5' }, grid:{color:'rgba(255,255,255,0.12)'} }, x:{ ticks:{color:'#E3E6E5'}, grid:{display:false} } } }
   });
 }
 
@@ -1913,13 +2046,13 @@ function groupTotals(monthObj){
 }
 const spendKeys = ['netRent','uber','groceries','insurance','utilities','subs','bnpl','cc','fees','discretionary','otherUncat','blindSpot'];
 const catSeriesDef = [
-  {key:'netRent', label:'Net rent', color:'#5C7A99'}, {key:'uber', label:'Uber', color:'#D9713A'},
-  {key:'groceries', label:'Groceries', color:'#3FA7A0'},
-  {key:'insurance', label:'Insurance', color:'#9B7B93'}, {key:'utilities', label:'Utilities', color:'#6B8F63'},
-  {key:'subs', label:'Subscriptions', color:'#B98089'}, {key:'bnpl', label:'BNPL', color:'#C1553B'},
-  {key:'cc', label:'Credit card pmt', color:'#8C8171'}, {key:'fees', label:'Fees', color:'#8A6D3B'},
-  {key:'discretionary', label:'Discretionary', color:'#E0A458'}, {key:'otherUncat', label:'Other', color:'#B4A996'},
-  {key:'blindSpot', label:'Unclassified transfers', color:'#736A5B'}
+  {key:'netRent', label:'Net rent', color:'#8FB8E0'}, {key:'uber', label:'Uber', color:'#F2A06B'},
+  {key:'groceries', label:'Groceries', color:'#6FCFC8'},
+  {key:'insurance', label:'Insurance', color:'#C9A9C1'}, {key:'utilities', label:'Utilities', color:'#A8C79E'},
+  {key:'subs', label:'Subscriptions', color:'#E0AAB3'}, {key:'bnpl', label:'BNPL', color:'#E8896F'},
+  {key:'cc', label:'Credit card pmt', color:'#C7BFB2'}, {key:'fees', label:'Fees', color:'#C9A86F'},
+  {key:'discretionary', label:'Discretionary', color:'#F5C27F'}, {key:'otherUncat', label:'Other', color:'#D9D1C2'},
+  {key:'blindSpot', label:'Unclassified transfers', color:'#A69C8C'}
 ];
 
 function recomputeMonthCategoryNet(m){
@@ -2095,12 +2228,12 @@ function refreshOverviewContents(){
   chartInstances.income = new Chart(document.getElementById('incomeChart'), {
     type:'bar',
     data:{ labels: monthLabels, datasets:[
-      { label:'Income', data: MONTHS.map(m=>groupTotals(CATNET[m]).income), backgroundColor:'#6B8F63', borderRadius:4 },
-      { label:'Total spend', data: MONTHS.map(m=>{const g=groupTotals(CATNET[m]); return spendKeys.reduce((a,k)=>a+g[k],0);}), backgroundColor:'#D9713A', borderRadius:4 }
+      { label:'Income', data: MONTHS.map(m=>groupTotals(CATNET[m]).income), backgroundColor:'#FFFFFF', borderRadius:4 },
+      { label:'Total spend', data: MONTHS.map(m=>{const g=groupTotals(CATNET[m]); return spendKeys.reduce((a,k)=>a+g[k],0);}), backgroundColor:'rgba(255,255,255,0.45)', borderRadius:4 }
     ]},
     options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{position:'bottom', labels:{boxWidth:10, color:'#8C8171'}} },
-      scales:{ y:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#8C8171' }, grid:{color:'#E4D6BC'} }, x:{ ticks:{ color:'#8C8171' }, grid:{display:false} } } }
+      plugins:{ legend:{position:'bottom', labels:{boxWidth:10, color:'#E3E6E5'}} },
+      scales:{ y:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#E3E6E5' }, grid:{color:'rgba(255,255,255,0.12)'} }, x:{ ticks:{ color:'#E3E6E5' }, grid:{display:false} } } }
   });
 
   const tableRows = catSeriesDef.map(s => [s.label, allTotals[s.key]]);
@@ -2314,7 +2447,7 @@ function renderMonthDetail(m){
       data:{ labels: barLabels, datasets:[{ data: barData, backgroundColor: barColors, borderRadius:4 }] },
       options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
         plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fmt(c.parsed.x)}}},
-        scales:{ x:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#8C8171' }, grid:{color:'#E4D6BC'} }, y:{ ticks:{ color:'#8C8171', autoSkip:false, font:{size:11} }, grid:{display:false} } } }
+        scales:{ x:{ ticks:{ callback:v=>'$'+v.toLocaleString(), color:'#E3E6E5' }, grid:{color:'rgba(255,255,255,0.12)'} }, y:{ ticks:{ color:'#E3E6E5', autoSkip:false, font:{size:11} }, grid:{display:false} } } }
     });
   }, 0);
 }
@@ -2435,7 +2568,7 @@ function activateTab(id){
           ? '<p class="card-note">The chart library didn\'t load — this app is serving an old cached version. Tap <strong>Refresh app</strong> on the Accounts tab to clear it.</p>'
           : '<p class="card-note">Something went wrong rendering this tab.</p>') +
         '<p class="card-note">Build: ' + (window.APP_BUILD || '?') + ' · Chart loaded: ' + (chartMissing ? 'no' : 'yes') + '</p>' +
-        '<pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--red);background:var(--panel-2);padding:10px;border-radius:8px;">' + detail + '</pre>' +
+        '<pre style="white-space:pre-wrap;word-break:break-word;font-size:15px;color:var(--red);background:var(--panel-2);padding:10px;border-radius:8px;">' + detail + '</pre>' +
         '</div>';
     }
     builtSections.add(id);
@@ -2462,13 +2595,12 @@ async function refreshAppCache(){
 function buildTabs(){
   tabsEl.innerHTML = '';
   const tabIds = ['overview','buckets','history','accounts'];
-  const labelFor = id => id==='buckets' ? 'Buckets' : (id==='history' ? 'History' : (id==='accounts' ? 'Accounts' : 'Overview'));
   tabIds.forEach((id) => {
     const btn = document.createElement('button');
-    let cls = 'tab-btn';
-    if (id==='buckets' || id==='history' || id==='accounts') cls += ' primary-tab';
-    btn.className = cls;
-    btn.textContent = labelFor(id);
+    btn.type = 'button';
+    btn.className = 'tab-btn';
+    btn.innerHTML = TAB_ICONS[id] + '<span>' + TAB_LABELS[id] + '</span>';
+    btn.setAttribute('aria-pressed', 'false');
     btn.onclick = () => activateTab(id);
     btn.dataset.tab = id;
     tabsEl.appendChild(btn);
@@ -2515,6 +2647,7 @@ async function init(){
   await loadSavingsGoals();
   await migrateOwnTransferCategory();
   applyLearnedRules();
+  try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch(e){}
   rebuildAll();
 }
 init();

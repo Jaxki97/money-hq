@@ -6,7 +6,7 @@
 // cached entry. Bump it when that guarantee isn't enough:
 //   - purging something that must not survive (leaked or sensitive content)
 //   - a deleted/renamed file, whose orphaned cache entry is never overwritten
-const CACHE_NAME = 'money-hq-v13';
+const CACHE_NAME = 'money-hq-v14';
 
 const APP_SHELL = [
   './',
@@ -15,7 +15,8 @@ const APP_SHELL = [
   './storage-shim.js',
   './logo.svg',
   './chart.umd.min.js',
-  './papaparse.min.js'
+  './papaparse.min.js',
+  './fonts/caveat-latin.woff2'
 ];
 
 self.addEventListener('install', (event) => {

@@ -11,7 +11,7 @@ first load.
 
 - Live: https://jaxki97.github.io/money-hq/
 - Repo: https://github.com/Jaxki97/money-hq (public, GitHub Pages: main/root)
-- Current build: `v13` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
+- Current build: `v14` (`window.APP_BUILD` in index.html, `CACHE_NAME` in sw.js —
   **keep these in sync**).
 - User's main device: Mac mini, Safari "Add to Dock" web app. A separate
   "training log" app (repo `Jaxki97/My-Training-Log`) lives on their phone and
@@ -65,6 +65,40 @@ sole copy) and in backup JSON the user keeps locally.
 3. **Tabs fail loud** — `activateTab` wraps each tab's build in try/catch and
    renders an error card (showing build version, Chart-loaded status, stack)
    instead of silently refusing to open.
+
+## v14 change (shipped)
+
+- **Liquid Glass redesign (appearance + page structure only; behaviour untouched).**
+  The cream/amber theme became the dark-green "Frosted Glass Dashboard" look. The
+  strategy: the original CSS is kept, and **one theme block is appended at the end
+  of `<style>`** that overrides it (search `v14 Liquid Glass theme`). Don't fight
+  the old rules — override in that block.
+- **Glass + layout.** `.lg` is the glass surface class (gradient fill,
+  `backdrop-filter: blur(6px) saturate/brightness`, masked rim via `::before`,
+  sheen via `::after`, layered shadow). The page is a flex `.shell` with a
+  `.sidebar.lg` (logo, the four tab buttons with inline SVG icons, a "Welcome back"
+  foot card) and a `.main-panel.lg` (`.panel-head h1#panelTitle` + `#sections`).
+  **`#panelTitle` is set in `showTab()`** to the active tab's label. The fixed
+  embossed "$" pattern is `body::before` (inline URL-encoded SVG — keep it on one
+  line, don't re-encode). Under 900px the sidebar becomes a full-width top bar.
+  `@media (prefers-reduced-transparency: reduce)` drops the glass to solid
+  `#162F24` and hides the pattern.
+- **Caveat font, vendored (no CDN).** `fonts/caveat-latin.woff2` + `fonts/OFL.txt`
+  (SIL OFL), `@font-face` in the appended block, added to `sw.js` `APP_SHELL`.
+  `--font-serif`/`--font-sans` are Caveat; `--font-mono` stays mono for the
+  dollar-amount inputs and the storage diagnostics. Caveat renders ~25% small, so
+  the appended block has a type scale and inline JS font-sizes were raised ~3px.
+  `init()` awaits `document.fonts.ready` (≤1.5s) before `rebuildAll()` so Chart.js
+  canvases draw in Caveat; `Chart.defaults.font.family` is set to Caveat too.
+- **`LEGACY_BUCKET_COLOR_MAP` in `sanitizeChannels()`** remaps buckets already
+  saved in user data from the old palette (bucket colours live in stored data).
+  Runs on load (persists the heal) and on restore. Custom colours not in the map
+  are left alone.
+- **Rules for future work:**
+  - Never put white text on `--amber`, `--teal` or `--blue` — they're light now;
+    use `var(--ink)` (`#06301E`).
+  - `--panel`, `--panel-2` and `--line` are **translucent** now (white at low
+    alpha), so never use them as a **text** colour.
 
 ## v13 change (shipped)
 
